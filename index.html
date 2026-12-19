@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全臺人口地理資訊儀表板</title>
+<meta name="claude:search" content="A Taiwan population dashboard for 115年11月 household registration data covering 22 counties and 368 townships. Click a county on the choropleth map or ranking bars to update KPI tiles, the age-structure donut, natural and social change, and the long-term-care scenario calculator. It looks like a newspaper data page: white ground, dark ink, slate and red accents. Other names: population dashboard, demographic map, aging statistics, 人口儀表板.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#eef2f4);--mute:light-dark(#5b6670,#9fb0bb);--rule:light-dark(#d5dde2,#2a3a44);--panel:light-dark(#e3ecf0,#18262e);--slate:light-dark(#2e6f8e,#6fb0cf);--red:light-dark(#e3120b,#ff5a4f);--pos:light-dark(#2370cd,#519ced);--neg:light-dark(#d63a3b,#eb6263);--card:light-dark(#ffffff,#132027);--s1:light-dark(#cce3fd,#173f6b);--s2:light-dark(#84b9f3,#1b64be);--s3:light-dark(#338ced,#338ced);--s4:light-dark(#1b64be,#84b9f3);--s5:light-dark(#0e3d7e,#cce3fd);--male:light-dark(#257de0,#338ced);--female:light-dark(#f47230,#e76624);--d1:light-dark(#d63a3b,#eb6263);--d2:light-dark(#f6b3b3,#7a3434);--d3:light-dark(#9dc8f7,#1f4f86);--d4:light-dark(#2370cd,#6aabf1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif TC",serif;line-height:1.15;margin:0}
+.num,td,.k b{font-family:Inter,"Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:64px;scroll-behavior:smooth}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sub{color:var(--mute);font-size:14px;margin:4px 0 0}
+.note{color:var(--mute);font-size:13px;margin:10px 0 0}
+#tip{position:fixed;pointer-events:none;z-index:50;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:7px 10px;border-radius:4px;opacity:0;transition:opacity .1s;max-width:240px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<div id="tip" role="status"></div>
+
+<style>
+.top{border-bottom:1px solid var(--rule)}
+.top .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;padding-top:22px;padding-bottom:18px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:3px 10px;margin-bottom:12px}
+.top h1{font-size:clamp(30px,4.4vw,48px);font-weight:900;letter-spacing:.01em}
+.credit{margin:8px 0 0;font-size:14px;font-weight:500;color:var(--slate);border-left:3px solid var(--red);padding-left:8px}
+.meta{text-align:right;font-size:13px;color:var(--mute)}
+.meta .badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);padding:4px 10px;border-radius:999px;color:var(--ink);font-weight:500;margin-bottom:6px}
+.meta .badge i{width:8px;height:8px;border-radius:50%;background:var(--slate)}
+nav{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:3px solid var(--ink)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;padding:12px 12px;border-bottom:3px solid transparent;margin-bottom:-3px}
+nav a:hover,nav a.on{border-color:var(--red);color:var(--red)}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <span class="tab">戶籍人口統計</span>
+      <h1>全臺人口地理資訊儀表板</h1>
+      <p class="sub">戶籍人口統計 · 22 縣市 · 368 鄉鎮市區</p>
+      <p class="credit">南開科技大學長照系 大衛林老師 開發</p>
+    </div>
+    <div class="meta">
+      <div class="badge"><i></i>資料快照</div>
+      <div>資料期 115年11月｜原頁抓取 2026/12/19</div>
+    </div>
+  </div>
+</header>
+<nav aria-label="區段">
+  <div class="wrap">
+    <a href="#overview" class="on">人口總覽</a><a href="#geography">地理分析</a><a href="#structure">年齡結構</a><a href="#trend">人口趨勢</a><a href="#care">長照需求</a><a href="#details">統計明細</a><a href="#local">鄉鎮市區</a>
+  </div>
+</nav>
+
+<style>
+#overview{padding:30px 0 10px}
+.headrow{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.headrow h2{font-size:clamp(26px,3.4vw,38px)}
+.lede{font-size:17px;max-width:62ch;margin:10px 0 0}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.ctl label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+select,input[type=search],input[type=number]{background:var(--card);border:1px solid var(--rule);border-radius:4px;min-height:44px;padding:8px 12px}
+.btn{min-height:44px;padding:8px 16px;border-radius:4px;border:1px solid var(--ink);background:var(--card);font-weight:700;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:hover{border-color:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--ink);border-bottom:1px solid var(--rule);margin-top:22px}
+.k{padding:16px 14px 18px;border-left:1px solid var(--rule)}
+.k:first-child{border-left:0;padding-left:0}
+.k span{display:block;font-size:13px;color:var(--mute)}
+.k b{display:block;white-space:nowrap;font-size:clamp(20px,2.1vw,28px);line-height:1.2;margin:4px 0 2px;font-weight:700}
+.k b small{font-size:14px;font-weight:400;color:var(--mute);margin-left:2px}
+.k em{font-style:normal;font-size:13px;color:var(--mute)}
+.k em.dn{color:var(--neg)}.k em.up{color:var(--pos)}
+.k.hot b{color:var(--red)}
+@media(max-width:960px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.k:nth-child(4){border-left:0;padding-left:0}.k:nth-child(n+4){border-top:1px solid var(--rule)}}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.k{padding-left:12px!important}.k:nth-child(odd){border-left:0;padding-left:0!important}.k:nth-child(n+3){border-top:1px solid var(--rule)}}
+</style>
+<section id="overview">
+  <div class="wrap">
+    <div class="headrow">
+      <div>
+        <h2 id="ovTitle">全臺：五人就有一位長者，人口一年少了 10.9 萬</h2>
+        <p class="lede" id="ovLede">民國115年11月月底｜戶籍登記人口｜全臺22縣市</p>
+      </div>
+      <div class="ctl">
+        <label>行政區<select id="selRegion"></select></label>
+        <button class="btn" id="btnReset" type="button">回到全臺</button>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</section>
+
+<style>
+#geography{padding:34px 0}
+.grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.sh{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--ink);padding-top:12px;margin-bottom:14px}
+.sh h3{font-size:22px}
+.mapbox{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px}
+#map{width:100%;height:560px;display:block;background:var(--panel);border-radius:2px;cursor:grab}
+#map path.c{stroke:var(--bg);stroke-width:.8;cursor:pointer;vector-effect:non-scaling-stroke}
+#map path.c:hover{stroke:var(--ink);stroke-width:1.6}
+#map path.c.sel,.inset path.sel{stroke:var(--red);stroke-width:2.6}
+#map text{font-size:11px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
+.zoom{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:44px;height:44px;border:1px solid var(--rule);background:var(--card);border-radius:4px;font-size:20px;cursor:pointer}
+.insets{display:flex;flex-direction:column;gap:10px}
+.inset{background:var(--panel);border-radius:2px;padding:6px;cursor:pointer;border:0;text-align:center;font-size:13px}
+.inset svg{width:100%;height:118px;display:block}
+.inset path{stroke:var(--bg);stroke-width:.6;vector-effect:non-scaling-stroke}
+.inset strong{display:block;font-family:Inter,sans-serif}
+.legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}
+.legend .sw{display:flex}
+.legend .sw i{width:44px;height:10px;display:block;margin-right:2px}
+.rank{display:flex;flex-direction:column;gap:2px}
+.rk{display:grid;grid-template-columns:5.2em minmax(0,1fr);align-items:center;gap:8px;font-size:13px;cursor:pointer;padding:2px 0;border-radius:2px}
+.rk:hover{background:var(--panel)}
+.rk .bar{position:relative;height:16px}
+.rk .bar i{position:absolute;top:2px;bottom:2px;background:var(--slate);border-radius:0 3px 3px 0}
+.rk .bar i.n{background:var(--neg);border-radius:3px 0 0 3px}
+.rk .bar span{position:absolute;top:-1px;font-family:Inter,sans-serif;font-size:12px;white-space:nowrap}
+.rk.sel{font-weight:700;color:var(--red)}
+.rk.sel .bar i{background:var(--red)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--panel);margin-top:18px;padding:14px 16px;gap:12px 16px}
+.facts div{font-size:13px;color:var(--mute)}
+.facts b{display:block;color:var(--ink);font-family:Inter,sans-serif;font-size:18px}
+.facts h4{grid-column:1/-1;margin:0;font-size:15px;color:var(--ink);display:flex;justify-content:space-between}
+@media(max-width:600px){#map{height:420px}.mapbox{grid-template-columns:minmax(0,1fr)}.insets{flex-direction:row}.inset{flex:1}.inset svg{height:80px}}
+</style>
+<section id="geography">
+  <div class="wrap grid2">
+    <div>
+      <div class="sh">
+        <div><h3>縣市人口分布</h3><p class="sub">點擊行政區，所有統計圖表即會同步更新</p></div>
+        <label class="ctl" style="flex-direction:column;align-items:stretch;font-size:13px;color:var(--mute);gap:4px">地圖指標<select id="selMetric"></select></label>
+      </div>
+      <div class="mapbox">
+        <div style="position:relative">
+          <svg id="map" role="img" aria-label="全臺行政區分色地圖"></svg>
+          <div class="zoom"><button type="button" id="zin" aria-label="放大">+</button><button type="button" id="zout" aria-label="縮小">−</button></div>
+        </div>
+        <div class="insets" id="insets"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <p class="note">界線資料：內政部縣市界線（taiwan-atlas 開放資料）。色階依當月縣市分為五組；正負指標以紅（減）藍（增）分色。離島以不同尺度另框呈現。</p>
+    </div>
+    <div>
+      <div class="sh"><div><h3 id="rankTitle">各縣市總人口排名</h3><p class="sub">依地圖指標排序 · 點擊長條可切換區域</p></div></div>
+      <div class="rank" id="rank"></div>
+      <div class="facts" id="facts"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#structure,#trend{padding:10px 0 34px}
+.chart{width:100%;display:block}
+.chart text{font-family:Inter,"Noto Sans TC",sans-serif;font-size:12px;fill:var(--mute)}
+.chart .lab{fill:var(--ink)}
+.chart .grid{stroke:var(--rule)}
+.keyrow{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:0 0 6px}
+.keyrow i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.mini{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--rule);margin-top:6px}
+.mini div{padding:10px 8px 0;border-left:1px solid var(--rule);font-size:13px;color:var(--mute)}
+.mini div:first-child{border-left:0;padding-left:0}
+.mini b{display:block;color:var(--ink);font-family:Inter,sans-serif;font-size:17px}
+@media(max-width:600px){.mini{grid-template-columns:repeat(3,minmax(0,1fr))}.mini div:nth-child(4){border-left:0;padding-left:0}}
+</style>
+<section id="structure">
+  <div class="wrap grid2">
+    <div>
+      <div class="sh"><div><h3>人口金字塔</h3><p class="sub">五歲年齡組 · 左側男性、右側女性 · 100歲以上合併 · 全臺</p></div></div>
+      <div class="keyrow"><span><i style="background:var(--male)"></i>男性</span><span><i style="background:var(--female)"></i>女性</span></div>
+      <svg class="chart" id="pyr" height="470" aria-label="全臺人口金字塔"></svg>
+      <p class="note" id="pyrNote">各年齡組數值由原儀表板圖表讀取，為近似值（千人）；縣市層級未提供金字塔資料。</p>
+    </div>
+    <div>
+      <div class="sh"><div><h3>人口年齡結構</h3><p class="sub" id="donutSub">幼年、青壯年、高齡人口構成 · 全臺</p></div></div>
+      <svg class="chart" id="donut" height="300" aria-label="年齡結構環圈圖"></svg>
+      <div class="mini" id="ageMini"></div>
+      <p class="note">扶幼比與扶老比的分母均為15至64歲人口。性別比以每100位女性對應的男性人數計算。</p>
+    </div>
+  </div>
+</section>
+
+<section id="trend">
+  <div class="wrap grid2">
+    <div>
+      <div class="sh"><div><h3>人口變動趨勢</h3><p class="sub">全臺合計｜114年11月 至 115年11月 · 總人口</p></div></div>
+      <svg class="chart" id="line" height="320" aria-label="全臺總人口月趨勢"></svg>
+      <p class="note">較上月：<b style="color:var(--neg)">−6,489 人（−0.03%）</b>｜較去年同月：<b style="color:var(--neg)">−108,574 人（−0.47%）</b>。折線留白代表缺少資料（115 年 4 月）。中間月份為依原頁圖表讀取之近似值。</p>
+    </div>
+    <div>
+      <div class="sh"><div><h3>人口自然與社會變動</h3><p class="sub" id="flowSub">當月戶籍登記出生、死亡、遷入及遷出 · 全臺</p></div></div>
+      <svg class="chart" id="flow" height="320" aria-label="出生死亡遷入遷出"></svg>
+      <p class="note" id="flowNote"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+#care{padding:10px 0 34px}
+.cband{background:var(--panel);padding:22px 20px 24px}
+.ctiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:1px solid var(--rule);padding-bottom:16px}
+.ctiles div{padding:0 16px;border-left:1px solid var(--rule);font-size:13px;color:var(--mute)}
+.ctiles div:first-child{border-left:0;padding-left:0}
+.ctiles b{display:block;font-family:Inter,sans-serif;color:var(--ink);font-size:clamp(22px,2.6vw,32px)}
+.ctiles .bar{height:6px;background:var(--rule);margin-top:8px}
+.ctiles .bar i{display:block;height:100%;background:var(--slate)}
+.calc{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;margin-top:18px}
+.ins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ins label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.ins input{width:100%}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.presets button{min-height:44px;padding:6px 12px;border:1px solid var(--rule);background:var(--card);border-radius:4px;cursor:pointer;font-size:14px}
+.result b{display:block;font-family:Inter,sans-serif;font-size:clamp(28px,3.4vw,40px);color:var(--red);line-height:1.15}
+.result .rows{margin-top:10px;font-size:13px}
+.result .rows div{display:grid;grid-template-columns:5.5em minmax(0,1fr) 6.5em;gap:8px;align-items:center;padding:3px 0}
+.result .rows i{display:block;height:10px;background:var(--slate)}
+.result .rows span:last-child{text-align:right;font-family:Inter,sans-serif}
+@media(max-width:760px){.calc{grid-template-columns:minmax(0,1fr)}.ins{grid-template-columns:repeat(2,minmax(0,1fr))}.ctiles div{padding:0 8px}}
+</style>
+<section id="care">
+  <div class="wrap">
+    <div class="sh"><div><h3>高齡人口與長照需求情境試算</h3><p class="sub" id="careSub">長照資源配置參考；高齡人口不等於失能人口 · 全臺</p></div></div>
+    <div class="cband">
+      <div class="ctiles" id="ctiles"></div>
+      <div class="calc">
+        <div>
+          <strong>自訂失能率（%）</strong>
+          <p class="sub" style="margin-bottom:10px">失能人口數推估 = 65歲（含）以上人口 × 失能率</p>
+          <div class="ins" style="grid-template-columns:minmax(0,220px)">
+            <label>65歲（含）以上失能率<input type="number" id="r1" min="0" max="100" step="0.1" value="13.3" inputmode="decimal"></label>
+          </div>
+          <p class="note">預設 13.3%，可自行調整。推估值非實際認定的長照服務需求或給付資格。</p>
+        </div>
+        <div class="result" id="result"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#details,#local{padding:10px 0 34px}
+.tbl{max-height:560px;overflow:auto;border:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+th:first-child,td:first-child{text-align:left}
+thead th{position:sticky;top:0;background:var(--panel);font-weight:700;font-size:13px;cursor:pointer;z-index:1}
+thead th:hover{color:var(--red)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+tr.tot td{font-weight:700;background:light-dark(#f3f7f9,#16232a)}
+tr.sel td{color:var(--red);font-weight:700}
+td.n{color:var(--neg)}
+.tools{display:flex;gap:10px;flex-wrap:wrap}
+.toast{font-size:13px;color:var(--slate);min-height:20px;margin-top:6px}
+</style>
+<section id="details">
+  <div class="wrap">
+    <div class="sh">
+      <div><h3>22 縣市人口指標明細</h3><p class="sub">點選欄位標題排序；點選行政區切換圖表</p></div>
+      <div class="tools"><input type="search" id="qCounty" placeholder="搜尋縣市" aria-label="搜尋縣市"><button class="btn" type="button" id="cpCounty">複製明細 CSV</button></div>
+    </div>
+    <div class="tbl"><table id="tCounty"></table></div>
+    <div class="toast" id="toast1"></div>
+    <p class="note">— 代表該時期指標未取得或無法計算；密度依2025年底土地面積計算；月增減及年增減須有對應月份資料。</p>
+  </div>
+</section>
+
+<section id="local">
+  <div class="wrap">
+    <div class="sh">
+      <div><h3>鄉鎮市區人口明細</h3><p class="sub" id="localSub">全臺 · 368 個鄉鎮市區</p></div>
+      <div class="tools"><input type="search" id="qTown" placeholder="搜尋鄉鎮市區" aria-label="搜尋鄉鎮市區"><button class="btn" type="button" id="cpTown">複製篩選結果</button></div>
+    </div>
+    <div class="tbl"><table id="tTown"></table></div>
+    <div class="toast" id="toast2"></div>
+  </div>
+</section>
+
+<style>
+footer{border-top:3px solid var(--ink);padding:18px 0 40px;font-size:13px;color:var(--mute)}
+</style>
+<footer><div class="wrap">資料來源：內政部戶政司戶籍人口統計（115年11月），數值擷取自原「全臺人口地理資訊儀表板」。本頁為重新配色之靜態快照版，不連線更新。｜南開科技大學長照系 大衛林老師 開發</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+{
+// ---------- data ----------
+const F=['name','pop','m','f','hh','c','w','e','eR','e75','e85','sexR','aging','dep','depY','depO','dens','birth','death','inn','out','nat','soc','mChg','yChg','marr','div','c100','cR','wR','hhS'];
+const raw=`全臺合計,23197511,11398875,11798636,9940943,2585546,15769367,4842598,20.88,1853078,482853,96.61,187.29,47.10,16.40,30.71,640.9,7923,16676,51835,49571,-8753,2264,-0.03,-0.47,8359,3980,5937,11.15,67.98,2.33
+新北市,4031966,1953196,2078770,1805095,418215,2773236,840515,20.85,298866,66529,93.96,200.98,45.39,15.08,30.31,1964.4,1229,2560,8786,8607,-1331,179,-0.03,-0.33,1465,703,1021,10.37,68.78,2.23
+臺中市,2866478,1395647,1470831,1185473,353573,1992155,520750,18.17,186268,45267,94.89,147.28,43.89,17.75,26.14,1294.2,935,1723,7756,6578,-788,1178,0.01,-0.07,1164,524,509,12.33,69.50,2.42
+高雄市,2702714,1319548,1383166,1217872,283747,1834971,583996,21.61,221189,50736,95.40,205.82,47.29,15.46,31.83,915.5,861,2067,6137,6112,-1206,25,-0.04,-0.63,960,512,478,10.50,67.89,2.22
+臺北市,2417792,1137212,1280580,1084831,278584,1533817,605391,25.04,254505,67554,88.80,217.31,57.63,18.16,39.47,8895.5,836,1672,6661,6099,-836,562,-0.01,-0.95,863,351,1222,11.52,63.44,2.23
+桃園市,2359150,1158829,1200321,1009890,298915,1647359,412876,17.50,143999,34329,96.54,138.12,43.21,18.15,25.06,1932.2,939,1395,5832,4946,-456,886,0.02,0.20,894,459,498,12.67,69.83,2.34
+臺南市,1843588,912056,931532,783461,198264,1251519,393805,21.36,149486,40933,97.91,198.63,47.31,15.84,31.47,841.2,553,1413,3775,3636,-860,139,-0.04,-0.53,665,287,368,10.75,67.88,2.35
+彰化縣,1198717,607240,591477,446889,132465,812333,253919,21.18,103561,30919,102.67,191.69,47.56,16.31,31.26,1115.7,487,934,1728,2116,-447,-388,-0.07,-1.04,355,141,268,11.05,67.77,2.68
+屏東縣,775916,391415,384501,314893,76209,523780,175927,22.67,69298,18651,101.80,230.85,48.14,14.55,33.59,279.5,313,783,1256,1335,-470,-79,-0.07,-0.88,268,143,138,9.82,67.50,2.46
+雲林縣,644704,330590,314114,263273,65925,434016,144763,22.45,64200,20234,105.25,219.59,48.54,15.19,33.35,499.4,287,614,905,1182,-327,-277,-0.09,-1.08,203,99,156,10.23,67.32,2.45
+新竹縣,597908,304003,293905,244779,85509,418779,93620,15.66,36854,11335,103.44,109.49,42.77,20.42,22.36,418.8,233,351,1116,1107,-118,9,-0.02,0.13,219,120,111,14.30,70.04,2.44
+苗栗縣,528447,271126,257321,214155,58009,359627,110811,20.97,45136,13949,105.36,191.02,46.94,16.13,30.81,290.3,165,449,944,919,-284,25,-0.05,-0.57,223,105,153,10.98,68.05,2.47
+嘉義縣,467766,241603,226163,195566,37451,313296,117019,25.02,50167,16485,106.83,312.46,49.30,11.95,37.35,245.7,123,490,615,884,-367,-269,-0.14,-1.25,134,72,140,8.01,66.98,2.39
+南投縣,465184,235788,229396,190617,46026,309145,110013,23.65,44424,13490,102.79,239.02,50.47,14.89,35.59,,158,437,785,918,-279,-133,-0.09,-0.64,147,77,150,9.89,66.46,2.44
+新竹市,456126,224753,231373,190628,66625,312849,76652,16.81,29786,7976,97.14,115.05,45.80,21.30,24.50,4379.4,174,272,1114,928,-98,186,0.02,0.15,167,73,142,14.61,68.59,2.39
+宜蘭縣,447369,223787,223582,195914,47714,303234,96421,21.55,38956,12326,100.09,202.08,47.53,15.74,31.80,208.7,135,374,1137,1142,-239,-5,-0.05,-0.48,163,61,109,10.67,67.78,2.28
+基隆市,357054,176674,180380,169060,32049,241615,83390,23.36,30194,7906,97.95,260.20,47.78,13.26,34.51,2689.5,67,296,813,801,-229,12,-0.06,-0.84,124,62,135,8.98,67.67,2.11
+花蓮縣,310459,155093,155366,134183,32406,208538,69515,22.39,27139,7416,99.82,214.51,48.87,15.54,33.33,67.1,115,285,865,679,-170,186,0.01,-0.85,109,67,101,10.44,67.17,2.31
+嘉義市,261505,124731,136774,109752,30806,176582,54117,20.69,21756,5996,91.19,175.67,48.09,17.45,30.65,4356.6,93,190,590,465,-97,125,0.01,0.16,83,43,60,11.78,67.53,2.38
+臺東縣,207211,105114,102097,88047,21792,140504,44915,21.68,17907,4954,102.96,206.11,47.48,15.51,31.97,58.9,110,215,404,409,-105,-5,-0.05,-0.61,71,38,82,10.52,67.81,2.35
+金門縣,137138,68096,69042,47032,10258,98668,28212,20.57,9363,2855,98.63,275.02,38.99,10.40,28.59,904.3,48,84,267,348,-36,-81,-0.09,-1.68,44,19,54,7.48,71.95,2.92
+澎湖縣,106692,54444,52248,45362,9779,73396,23517,22.04,9228,2796,104.20,240.48,45.36,13.32,32.04,841.0,56,69,303,299,-13,4,-0.01,-0.05,33,21,33,9.17,68.79,2.35
+連江縣,13627,7930,5697,4171,1225,9948,2454,18.01,796,217,139.20,200.33,36.98,12.31,24.67,473.2,6,3,46,61,3,-15,-0.09,-0.07,5,3,9,8.99,73.00,3.27`;
+const rows=raw.split('\n').map(l=>{const v=l.split(','),o={};F.forEach((k,i)=>o[k]=i?(v[i]===''?null:+v[i]):v[i]);return o});
+const TOT=rows[0],CTY=rows.slice(1),BY=Object.fromEntries(rows.map(r=>[r.name,r]));
+TOT.area=36194.45;CTY.forEach(r=>r.area=r.dens?r.pop/r.dens:null);
+// metrics: key, label, unit, decimals
+const M=[['pop','總人口','人',0],['e','65歲以上人口','人',0],['eR','高齡人口比例','%',2],['e75','75歲以上人口','人',0],['e85','85歲以上人口','人',0],['c100','百歲以上人口','人',0],['c','幼年人口','人',0],['w','青壯年人口','人',0],['cR','幼年人口比例','%',2],['wR','青壯年人口比例','%',2],['hh','戶數','戶',0],['hhS','平均戶量','人/戶',2],['m','男性人口','人',0],['f','女性人口','人',0],['sexR','性別比','',2],['aging','老化指數','',2],['dep','扶養比','%',2],['depY','扶幼比','%',2],['depO','扶老比','%',2],['dens','人口密度','人/km²',1],['birth','出生數','人',0],['death','死亡數','人',0],['inn','遷入數','人',0],['out','遷出數','人',0],['nat','自然增減','人',0],['soc','社會增減','人',0],['mChg','月增減率','%',2],['yChg','年增減率','%',2],['marr','結婚對數','對',0],['div','離婚對數','對',0]];
+const MK=Object.fromEntries(M.map(m=>[m[0],m]));
+const fmt=(v,d=0)=>v==null||isNaN(v)?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=(v,d=0)=>v==null?'—':(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),d);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const short=n=>n==='連江縣'?'連江縣（馬祖）':n;
+
+// pyramid (approx, thousands) 0-4 .. 100+
+const AG=['0–4','5–9','10–14','15–19','20–24','25–29','30–34','35–39','40–44','45–49','50–54','55–59','60–64','65–69','70–74','75–79','80–84','85–89','90–94','95–99','100+'];
+const PM=[323,457,550,502,575,741,821,815,885,974,859,847,843,760,633,403,195,118,45,16,1];
+const PF=[300,428,514,463,524,687,770,773,898,1016,914,901,914,850,738,498,268,192,80,22,4];
+const TM=['114/11','114/12','115/01','115/02','115/03','115/04','115/05','115/06','115/07','115/08','115/09','115/10','115/11'];
+const TV=[23306085,23299200,23289700,23280300,23270800,null,23253100,23243600,23235400,23224700,23214000,23204000,23197511];
+
+let sel='全臺合計',metric='pop',towns=[];
+const tip=$('tip');
+const showTip=(e,h)=>{tip.innerHTML=h;tip.style.opacity=1;const w=tip.offsetWidth,x=Math.min(e.clientX+14,innerWidth-w-8);tip.style.left=x+'px';tip.style.top=(e.clientY+16)+'px'};
+const hideTip=()=>tip.style.opacity=0;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- controls ----------
+$('selRegion').innerHTML=rows.map(r=>`<option value="${r.name}">${short(r.name)}</option>`).join('');
+$('selMetric').innerHTML=M.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
+$('selRegion').onchange=e=>select(e.target.value);
+$('selMetric').onchange=e=>{metric=e.target.value;paintMap();drawRank()};
+$('btnReset').onclick=()=>{select('全臺合計');resetZoom()};
+
+// ---------- overview ----------
+function drawKpis(){
+  const r=BY[sel];
+  const k=[['總人口數',fmt(r.pop),'人',`月增減 ${sgn(r.mChg,2)}%`,r.mChg<0?'dn':'up'],['65歲以上人口',fmt(r.e),'人',`75+ ${fmt(r.e75)} 人`],['高齡人口比例',fmt(r.eR,2),'%',`85+ ${fmt(r.e85)} 人`,'','hot'],['老化指數',fmt(r.aging,2),'','每100位幼年對應老年人口'],['扶養比',fmt(r.dep,2),'%',`扶老比 ${fmt(r.depO,2)}%`],['性別比',fmt(r.sexR,2),'',`男 ${fmt(r.m)} / 女 ${fmt(r.f)}`]];
+  $('kpis').innerHTML=k.map(x=>`<div class="k ${x[5]||''}"><span>${x[0]}</span><b>${x[1]}<small>${x[2]}</small></b><em class="${x[4]||''}">${x[3]}</em></div>`).join('');
+  const nm=sel==='全臺合計'?'全臺':short(sel),per=Math.round(100/r.eR*10)/10;
+  $('ovTitle').textContent=`${nm}：每 ${per.toFixed(1)} 人就有一位 65 歲以上長者，一年人口${r.yChg<0?'減少':'增加'} ${fmt(Math.abs(r.yChg),2)}%`;
+  $('ovLede').textContent=`民國115年11月月底｜戶籍登記人口｜${sel==='全臺合計'?'全臺22縣市':short(sel)}`;
+}
+
+// ---------- map ----------
+let topo,feats,zoomer,gMain,pathMain;
+const W2=s=>s.replace(/^台/,'臺');
+const isles=['澎湖縣','金門縣','連江縣'];
+function classes(){
+  const vals=CTY.map(r=>r[metric]).filter(v=>v!=null);
+  const mn=Math.min(...vals),mx=Math.max(...vals);
+  if(mn<0&&mx>0){const a=Math.max(-mn,mx);return{div:true,th:[-a/2,0,a/2],cols:['--d1','--d2','--d3','--d4'],lab:[`≤ ${sgn(-a/2,MK[metric][3])}`,'減少','增加',`≥ ${sgn(a/2,MK[metric][3])}`]}}
+  const s=[...vals].sort((a,b)=>a-b),q=p=>s[Math.floor(p*(s.length-1))];
+  const th=[q(.2),q(.4),q(.6),q(.8)];
+  return{div:false,th,cols:['--s1','--s2','--s3','--s4','--s5'],lab:[s[0],...th].map(v=>fmt(v,MK[metric][3])+' 起'),min:s[0],max:s[s.length-1]};
+}
+let CL;
+function colorOf(v){if(v==null)return css('--rule');let i;
+  if(CL.div){const a=CL.th[2];i=v<=-a?0:v<0?1:v<a?2:3}else{i=CL.th.filter(t=>v>=t).length}
+  return css(CL.cols[i])}
+function tipFor(n){const r=BY[n],m=MK[metric];return `<b>${short(n)}</b><br>${m[1]}：${fmt(r[metric],m[3])} ${m[2]}<br>總人口：${fmt(r.pop)} 人`}
+function initMap(t){
+  topo=t;feats=topojson.feature(t,t.objects.counties).features;feats.forEach(f=>f.properties.n=W2(f.properties.COUNTYNAME));
+  const svg=d3.select('#map'),main=feats.filter(f=>!isles.includes(f.properties.n));
+  gMain=svg.append('g');
+  const draw=()=>{
+    const w=$('map').clientWidth,h=$('map').clientHeight;
+    const proj=d3.geoMercator().fitExtent([[10,10],[w-10,h-10]],{type:'FeatureCollection',features:main});
+    pathMain=d3.geoPath(proj);
+    gMain.selectAll('path').data(main,d=>d.properties.n).join('path').attr('class','c').attr('d',pathMain)
+      .on('click',(e,d)=>select(d.properties.n)).on('mousemove',(e,d)=>showTip(e,tipFor(d.properties.n))).on('mouseleave',hideTip);
+    gMain.selectAll('text').data(main,d=>d.properties.n).join('text').attr('text-anchor','middle')
+      .attr('x',d=>pathMain.centroid(d)[0]).attr('x',d=>pathMain.centroid(d)[0]+(d.properties.n==='基隆市'?16:d.properties.n==='臺北市'?-10:0)).attr('y',d=>pathMain.centroid(d)[1]+(d.properties.n==='新北市'?18:d.properties.n==='基隆市'?-6:d.properties.n==='臺北市'?4:0)).text(d=>d.properties.n);
+    paintMap();
+  };
+  zoomer=d3.zoom().scaleExtent([1,8]).on('zoom',e=>gMain.attr('transform',e.transform));
+  svg.call(zoomer);
+  $('zin').onclick=()=>svg.transition().call(zoomer.scaleBy,1.5);
+  $('zout').onclick=()=>svg.transition().call(zoomer.scaleBy,1/1.5);
+  $('insets').innerHTML=isles.map(n=>`<button class="inset" type="button" data-n="${n}"><svg></svg>${short(n)}<strong id="iv-${n}"></strong></button>`).join('');
+  document.querySelectorAll('.inset').forEach(b=>{
+    const n=b.dataset.n,f=feats.find(x=>x.properties.n===n),s=b.querySelector('svg');
+    const w=s.clientWidth||116,h=s.clientHeight||118;
+    let shape=f;
+    if(n==='金門縣'){// focus 金門本島與烈嶼: drop far-off polygons (烏坵) by longitude
+      const g=f.geometry;if(g.type==='MultiPolygon')shape={type:'Feature',geometry:{type:'MultiPolygon',coordinates:g.coordinates.filter(p=>p[0][0][0]<118.6)}}}
+    const p=d3.geoPath(d3.geoMercator().fitExtent([[4,4],[w-4,h-4]],shape));
+    d3.select(s).append('path').datum(shape).attr('d',p);
+    b.onclick=()=>select(n);b.onmousemove=e=>showTip(e,tipFor(n));b.onmouseleave=hideTip;
+  });
+  new ResizeObserver(draw).observe($('map'));
+}
+function paintMap(){
+  if(!feats)return;CL=classes();
+  gMain.selectAll('path').attr('fill',d=>colorOf(BY[d.properties.n][metric])).classed('sel',d=>d.properties.n===sel);
+  document.querySelectorAll('.inset').forEach(b=>{const n=b.dataset.n;d3.select(b).select('path').attr('fill',colorOf(BY[n][metric])).classed('sel',n===sel);
+    $('iv-'+n).textContent=fmt(BY[n][metric],MK[metric][3])+' '+MK[metric][2]});
+  $('legend').innerHTML=`<span>${MK[metric][1]}</span><span class="sw">${CL.cols.map((c,i)=>`<i style="background:var(${c})" title="${esc(CL.lab[i])}"></i>`).join('')}</span><span>${CL.div?'紅＝減少　藍＝增加':esc(CL.lab[0].replace(' 起',''))+' → '+fmt(CL.max,MK[metric][3])+' '+MK[metric][2]}</span>`;
+}
+function resetZoom(){d3.select('#map').transition().call(zoomer.transform,d3.zoomIdentity)}
+
+// ---------- ranking ----------
+function drawRank(){
+  const m=MK[metric];$('rankTitle').textContent=`各縣市${m[1]}排名`;
+  const list=CTY.filter(r=>r[metric]!=null).sort((a,b)=>b[metric]-a[metric]);
+  const mn=Math.min(0,...list.map(r=>r[metric])),mx=Math.max(0,...list.map(r=>r[metric])),span=(mx-mn)||1,z=(-mn/span)*72;
+  $('rank').innerHTML=list.map(r=>{const v=r[metric],w=Math.abs(v)/span*72,neg=v<0;
+    return `<div class="rk ${r.name===sel?'sel':''}" data-n="${r.name}" tabindex="0"><span>${r.name}</span><div class="bar"><i class="${neg?'n':''}" style="left:${neg?z-w:z}%;width:${Math.max(w,.4)}%"></i><span style="left:${(neg?z:z+w)+1.5}%">${fmt(v,m[3])}</span></div></div>`}).join('')
+    +(CTY.length>list.length?`<p class="note">${CTY.filter(r=>r[metric]==null).map(r=>r.name).join('、')}：本指標未取得</p>`:'');
+  document.querySelectorAll('.rk').forEach(el=>{el.onclick=()=>select(el.dataset.n);el.onkeydown=e=>{if(e.key==='Enter')select(el.dataset.n)}});
+}
+function drawFacts(){
+  const r=BY[sel];
+  $('facts').innerHTML=`<h4><span>${short(sel)}</span><span class="sub" style="margin:0">115年11月</span></h4>`+[['總戶數',fmt(r.hh)+' 戶'],['人口密度',r.dens==null?'—':fmt(r.dens,1)+' 人/km²'],['扶幼比',fmt(r.depY,2)+'%'],['扶老比',fmt(r.depO,2)+'%'],['面積',r.area?fmt(r.area,2)+' km²':'—'],['年增減率',sgn(r.yChg,2)+'%']].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
+}
+
+// ---------- pyramid ----------
+function drawPyr(){
+  const s=$('pyr'),w=s.clientWidth,h=470,top=6,bot=26,lw=58,mid=lw+(w-lw)/2,half=(w-lw)/2-8,mx=1100,sc=half/mx,rh=(h-top-bot)/AG.length;
+  let o='';
+  [-1000,-500,0,500,1000].forEach(t=>{const x=mid+t*sc;o+=`<line class="grid" x1="${x}" x2="${x}" y1="${top}" y2="${h-bot}"/><text x="${x}" y="${h-8}" text-anchor="middle">${Math.abs(t)?Math.abs(t)+'千':'0'}</text>`});
+  AG.forEach((a,i)=>{const y=h-bot-(i+1)*rh+2,bh=rh-4;
+    o+=`<text x="${lw-6}" y="${y+bh/2+4}" text-anchor="end">${a}</text>`;
+    o+=`<rect data-i="${i}" x="${mid-PM[i]*sc-1}" y="${y}" width="${PM[i]*sc}" height="${bh}" rx="2" fill="var(--male)"/>`;
+    o+=`<rect data-i="${i}" x="${mid+1}" y="${y}" width="${PF[i]*sc}" height="${bh}" rx="2" fill="var(--female)"/>`});
+  s.innerHTML=o;
+  s.querySelectorAll('rect').forEach(r=>{const i=+r.dataset.i;r.onmousemove=e=>showTip(e,`<b>${AG[i]}歲</b><br>男性 約 ${PM[i]} 千人<br>女性 約 ${PF[i]} 千人`);r.onmouseleave=hideTip});
+}
+
+// ---------- donut ----------
+function drawDonut(){
+  const r=BY[sel],s=$('donut'),w=s.clientWidth,h=300,cx=w/2,cy=h/2,R=Math.min(130,w/2-70),ri=R*.64;
+  const parts=[['0–14歲 幼年',r.c,'--s2'],['15–64歲 青壯年',r.w,'--s4'],['65歲以上 高齡',r.e,'--s5']];
+  let a0=-Math.PI/2,o='';
+  parts.forEach(p=>{const a=p[1]/r.pop*Math.PI*2,a1=a0+a,gap=.012;
+    const pt=(rad,ang)=>[cx+rad*Math.cos(ang),cy+rad*Math.sin(ang)],L=a>Math.PI?1:0;
+    const [x0,y0]=pt(R,a0+gap),[x1,y1]=pt(R,a1-gap),[x2,y2]=pt(ri,a1-gap),[x3,y3]=pt(ri,a0+gap);
+    o+=`<path d="M${x0},${y0}A${R},${R} 0 ${L} 1 ${x1},${y1}L${x2},${y2}A${ri},${ri} 0 ${L} 0 ${x3},${y3}Z" fill="var(${p[2]})" data-t="${p[0]}"/>`;
+    const am=(a0+a1)/2,[lx,ly]=pt(R+16,am);
+    o+=`<text class="lab" x="${lx}" y="${ly+4}" text-anchor="${Math.cos(am)>0?'start':'end'}">${p[0].split(' ')[1]} ${(p[1]/r.pop*100).toFixed(2)}%</text>`;
+    a0=a1});
+  o+=`<text class="lab" x="${cx}" y="${cy+4}" text-anchor="middle" style="font-size:${Math.max(18,R*.2)}px;font-weight:700">${fmt(r.pop)}</text><text x="${cx}" y="${cy+26}" text-anchor="middle">總人口（人）</text>`;
+  s.innerHTML=o;
+  s.querySelectorAll('path').forEach((p,i)=>{p.onmousemove=e=>showTip(e,`<b>${parts[i][0]}</b><br>${fmt(parts[i][1])} 人（${(parts[i][1]/r.pop*100).toFixed(2)}%）`);p.onmouseleave=hideTip});
+  $('donutSub').textContent='幼年、青壯年、高齡人口構成 · '+short(sel);
+  $('ageMini').innerHTML=[['幼年人口',fmt(r.c)],['青壯年人口',fmt(r.w)],['高齡人口',fmt(r.e)],['扶幼比',fmt(r.depY,2)+'%'],['扶老比',fmt(r.depO,2)+'%']].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
+}
+
+// ---------- trend ----------
+function drawLine(){
+  const s=$('line'),w=s.clientWidth,h=320,l=78,rt=22,t=14,b=28,y0=23180000,y1=23320000;
+  const X=i=>l+i*(w-l-rt)/(TM.length-1),Y=v=>t+(y1-v)/(y1-y0)*(h-t-b);
+  let o='';
+  for(let v=y0;v<=y1;v+=20000)o+=`<line class="grid" x1="${l}" x2="${w-rt}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`;
+  TM.forEach((m,i)=>{if(i%2===0||w>560)o+=`<text x="${X(i)}" y="${h-8}" text-anchor="middle">${m}</text>`});
+  const segs=[[0,4],[6,12]];
+  segs.forEach(([a,z])=>{let d='',ar=`M${X(a)},${Y(y0)}`;for(let i=a;i<=z;i++){d+=(i===a?'M':'L')+X(i)+','+Y(TV[i]);ar+=`L${X(i)},${Y(TV[i])}`}ar+=`L${X(z)},${Y(y0)}Z`;
+    o+=`<path d="${ar}" fill="var(--slate)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--slate)" stroke-width="2"/>`});
+  TV.forEach((v,i)=>{if(v!=null)o+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${i===12?5:3.5}" fill="${i===12?'var(--red)':'var(--slate)'}" stroke="var(--bg)" stroke-width="2"/>`});
+  o+=`<text class="lab" x="${X(12)-8}" y="${Y(TV[12])+22}" text-anchor="end" style="font-weight:700">${fmt(TV[12])}</text>`;
+  o+=`<line id="xh" class="grid" y1="${t}" y2="${h-b}" style="display:none;stroke:var(--ink)"/><rect x="${l}" y="${t}" width="${w-l-rt}" height="${h-t-b}" fill="transparent"/>`;
+  s.innerHTML=o;
+  const hit=s.querySelector('rect:last-of-type'),xh=s.querySelector('#xh');
+  hit.onmousemove=e=>{const bx=s.getBoundingClientRect(),i=Math.round((e.clientX-bx.left-l)/((w-l-rt)/(TM.length-1)));if(i<0||i>12)return;
+    xh.style.display='';xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));
+    showTip(e,`<b>${TM[i]}</b><br>${TV[i]==null?'缺少資料':(i===0||i>=11?'':'約 ')+fmt(TV[i])+' 人'}`)};
+  hit.onmouseleave=()=>{xh.style.display='none';hideTip()};
+}
+
+// ---------- flow ----------
+function drawFlow(){
+  const r=BY[sel],s=$('flow'),w=s.clientWidth,h=320,l=58,rt=10,t=24,b=28;
+  const d=[['出生',r.birth,'--pos'],['死亡',r.death,'--neg'],['遷入',r.inn,'--pos'],['遷出',r.out,'--neg']];
+  const mx=Math.max(...d.map(x=>x[1]))*1.15,nice=Math.pow(10,Math.floor(Math.log10(mx))),top=Math.ceil(mx/nice)*nice,Y=v=>t+(1-v/top)*(h-t-b);
+  let o='';for(let i=0;i<=4;i++){const v=top*i/4;o+=`<line class="grid" x1="${l}" x2="${w-rt}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+  const bw=(w-l-rt)/4;
+  d.forEach((x,i)=>{const bx=l+i*bw+bw*.22,ww=bw*.56,y=Y(x[1]);
+    o+=`<path d="M${bx},${Y(0)}V${y+4}q0,-4 4,-4h${ww-8}q4,0 4,4V${Y(0)}Z" fill="var(${x[2]})" opacity="${i<2?1:.72}"/><text class="lab" x="${bx+ww/2}" y="${y-6}" text-anchor="middle">${fmt(x[1])}</text><text x="${bx+ww/2}" y="${h-8}" text-anchor="middle" style="fill:var(--ink)">${x[0]}</text>`});
+  if(w>420){o+=`<text x="${l+bw}" y="14" text-anchor="middle">自然變動</text><text x="${l+bw*3}" y="14" text-anchor="middle">社會變動</text>`}
+  s.innerHTML=o;
+  $('flowSub').textContent='當月戶籍登記出生、死亡、遷入及遷出 · '+short(sel);
+  $('flowNote').innerHTML=`自然增減：<b style="color:var(${r.nat<0?'--neg':'--pos'})">${sgn(r.nat)} 人</b>｜社會增減：<b style="color:var(${r.soc<0?'--neg':'--pos'})">${sgn(r.soc)} 人</b>。藍＝增加、紅＝減少。統計以登記發生月為準；遷入、遷出包含區域間移動，非單純對外移民。`;
+}
+
+// ---------- care ----------
+function drawCare(){
+  const r=BY[sel];
+  $('careSub').textContent='長照資源配置參考；高齡人口不等於失能人口 · '+short(sel);
+  $('ctiles').innerHTML=[['65歲以上',r.e],['75歲以上',r.e75],['85歲以上',r.e85]].map(x=>{const p=x[1]/r.pop*100;return `<div>${x[0]}<b>${fmt(x[1])}</b>${p.toFixed(2)}% 人口占比<div class="bar"><i style="width:${Math.min(100,p*4)}%"></i></div></div>`}).join('');
+  calc();
+}
+function calc(){
+  const r=BY[sel],v=$('r1').value;
+  if(v===''||isNaN(+v)){$('result').innerHTML=`<span class="sub">失能人口數推估</span><b style="color:var(--mute)">— 請輸入失能率</b>`;return}
+  const rate=Math.min(100,Math.max(0,+v)),est=r.e*rate/100;
+  $('result').innerHTML=`<span class="sub">失能人口數推估 · ${esc(short(sel))}</span><b>${fmt(Math.round(est))} 人</b><span class="sub">65歲（含）以上 ${fmt(r.e)} 人 × ${fmt(rate,1)}%</span>`;
+}
+$('r1').addEventListener('input',calc);
+
+// ---------- county table ----------
+const CC=[['name','行政區',null],['pop','總人口（人）',0],['m','男性人口（人）',0],['f','女性人口（人）',0],['hh','戶數（戶）',0],['c','幼年人口（人）',0],['w','青壯年人口（人）',0],['e','65歲以上人口（人）',0],['eR','高齡人口比例（%）',2],['e75','75歲以上人口（人）',0],['e85','85歲以上人口（人）',0],['sexR','性別比',2],['aging','老化指數',2],['dep','扶養比（%）',2],['depY','扶幼比（%）',2],['depO','扶老比（%）',2],['dens','人口密度（人/km²）',1],['birth','出生數（人）',0],['death','死亡數（人）',0],['inn','遷入數（人）',0],['out','遷出數（人）',0],['nat','自然增減（人）',0],['soc','社會增減（人）',0],['mChg','月增減率（%）',2],['yChg','年增減率（%）',2],['marr','結婚對數（對）',0],['div','離婚對數（對）',0],['c100','百歲以上人口（人）',0],['cR','幼年人口比例（%）',2],['wR','青壯年人口比例（%）',2],['hhS','平均戶量（人/戶）',2]];
+let cs={k:'pop',d:-1};
+function cList(){const q=$('qCounty').value.trim();return CTY.filter(r=>!q||r.name.includes(q)).sort((a,b)=>{const x=a[cs.k],y=b[cs.k];if(cs.k==='name')return x.localeCompare(y,'zh-Hant')*cs.d;return((x??-1e12)-(y??-1e12))*cs.d})}
+function drawCounty(){
+  const row=r=>`<tr class="${r===TOT?'tot':''} ${r.name===sel?'sel':''}" data-n="${r.name}">${CC.map(c=>c[2]==null?`<td>${short(r.name)}</td>`:`<td class="${r[c[0]]<0?'n':''}">${fmt(r[c[0]],c[2])}</td>`).join('')}</tr>`;
+  $('tCounty').innerHTML=`<thead><tr>${CC.map(c=>`<th data-k="${c[0]}">${c[1]}${cs.k===c[0]?(cs.d<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>${row(TOT)}${cList().map(row).join('')}</tbody>`;
+  $('tCounty').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;cs=cs.k===k?{k,d:-cs.d}:{k,d:k==='name'?1:-1};drawCounty()});
+  $('tCounty').querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>select(tr.dataset.n));
+}
+$('qCounty').oninput=drawCounty;
+
+// ---------- town table ----------
+const TC=[['name','行政區'],['pop','人口'],['hh','戶數'],['m','男性'],['f','女性'],['c','0–14歲'],['w','15–64歲'],['e','65歲以上'],['eR','高齡比例'],['ag','老化指數']];
+let ts={k:'pop',d:-1};
+function tList(){const q=$('qTown').value.trim();return towns.filter(t=>(sel==='全臺合計'||t.name.startsWith(sel))&&(!q||t.name.includes(q))).sort((a,b)=>ts.k==='name'?a.name.localeCompare(b.name,'zh-Hant')*ts.d:(a[ts.k]-b[ts.k])*ts.d)}
+function drawTown(){
+  const L=tList();
+  $('localSub').textContent=`${sel==='全臺合計'?'全臺':short(sel)} · ${L.length} 個鄉鎮市區`;
+  $('tTown').innerHTML=`<thead><tr>${TC.map(c=>`<th data-k="${c[0]}">${c[1]}${ts.k===c[0]?(ts.d<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t.name)}</td><td>${fmt(t.pop)}</td><td>${fmt(t.hh)}</td><td>${fmt(t.m)}</td><td>${fmt(t.f)}</td><td>${fmt(t.c)}</td><td>${fmt(t.w)}</td><td>${fmt(t.e)}</td><td>${fmt(t.eR,2)}%</td><td>${fmt(t.ag,2)}</td></tr>`).join('')}</tbody>`;
+  $('tTown').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;ts=ts.k===k?{k,d:-ts.d}:{k,d:k==='name'?1:-1};drawTown()});
+}
+$('qTown').oninput=drawTown;
+
+// ---------- copy CSV ----------
+async function copy(text,el){try{await navigator.clipboard.writeText(text);$(el).textContent='已複製 CSV 到剪貼簿，可貼到 Excel 或試算表。'}catch(e){$(el).textContent='瀏覽器不允許複製，請改用選取表格內容複製。'}setTimeout(()=>$(el).textContent='',4000)}
+$('cpCounty').onclick=()=>copy([CC.map(c=>c[1]).join(','),...[TOT,...cList()].map(r=>CC.map(c=>c[2]==null?r.name:(r[c[0]]??'')).join(','))].join('\n'),'toast1');
+$('cpTown').onclick=()=>copy([TC.map(c=>c[1]).join(','),...tList().map(t=>[t.name,t.pop,t.hh,t.m,t.f,t.c,t.w,t.e,t.eR.toFixed(2),t.ag.toFixed(2)].join(','))].join('\n'),'toast2');
+
+// ---------- select ----------
+function select(n){
+  if(!BY[n])return;sel=n;$('selRegion').value=n;
+  drawKpis();paintMap();drawRank();drawFacts();drawDonut();drawFlow();drawCare();drawCounty();drawTown();
+}
+window.addEventListener('claude:export',e=>e.detail.setRows('#tTown',tList().map(t=>({行政區:t.name,人口:t.pop,戶數:t.hh,男性:t.m,女性:t.f,'0–14歲':t.c,'15–64歲':t.w,'65歲以上':t.e,高齡比例:t.eR.toFixed(2)+'%',老化指數:t.ag.toFixed(2)}))));
+
+// nav highlight
+const secs=[...document.querySelectorAll('nav a')].map(a=>[a,document.querySelector(a.getAttribute('href'))]);
+const navObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)secs.forEach(([a,s])=>a.classList.toggle('on',s===e.target))}),{rootMargin:'-40% 0px -55% 0px'});
+secs.forEach(([,s])=>navObs.observe(s));
+
+// resize-driven charts
+const ro=new ResizeObserver(()=>{drawPyr();drawDonut();drawLine();drawFlow()});
+['pyr','donut','line','flow'].forEach(id=>ro.observe($(id)));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paintMap);
+new MutationObserver(paintMap).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+// boot
+select('全臺合計');
+fetch('towns.csv').then(r=>r.text()).then(t=>{towns=t.trim().split('\n').slice(1).map(l=>{const v=l.split(',');const o={name:v[0],pop:+v[1],hh:+v[2],m:+v[3],f:+v[4],c:+v[5],w:+v[6],e:+v[7]};o.eR=o.e/o.pop*100;o.ag=o.e/o.c*100;return o});drawTown()}).catch(()=>$('localSub').textContent='鄉鎮資料載入失敗');
+fetch('counties.json').then(r=>r.json()).then(initMap).catch(()=>{$('legend').textContent='地圖界線載入失敗，其餘圖表仍可使用。'});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#r1,#qCounty,#qTown').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
