@@ -1,0 +1,58 @@
+name: 更新資料並部署網站
+
+on:
+  schedule:
+    - cron: "17 22 * * *"   # 每天台灣時間 06:17
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths-ignore: ["data/**", "README.md"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-and-deploy
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 測試更新程式
+        run: python tests/test_update.py
+      - name: 檢查戶政司最新資料
+        id: fetch
+        continue-on-error: true
+        run: python scripts/update_data.py
+      - name: 儲存新資料
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "更新人口資料 $(TZ=Asia/Taipei date +%F)" && git push)
+      - name: 準備網站檔案
+        run: mkdir _site && cp -r index.html vendor data _site/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - name: 抓取失敗時通知
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "::error::戶政司資料未能完整抓取，網站沿用已儲存的資料"
+          exit 1

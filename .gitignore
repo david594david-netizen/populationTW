@@ -1,0 +1,4 @@
+data/status.json
+data/*.tmp
+__pycache__/
+_site/
