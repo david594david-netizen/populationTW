@@ -211,7 +211,7 @@ select,input[type=search],input[type=number]{background:var(--card);border:1px s
 <section id="trend">
   <div class="wrap grid2">
     <div>
-      <div class="sh"><div><h3>人口變動趨勢</h3><p class="sub" id="lineSub"></p></div><select id="selTrend" aria-label="趨勢指標"><option value="0">總人口</option><option value="1">65歲以上人口</option><option value="2">高齡人口比例</option></select></div>
+      <div class="sh"><div><h3>人口變動趨勢</h3><p class="sub" id="lineSub"></p></div><select id="selTrend" aria-label="趨勢指標"><option value="0">總人口</option><option value="1">65歲以上人口</option><option value="2">高齡人口比例</option><option value="3">當月出生人數</option><option value="4">出生率</option></select></div>
       <svg class="chart" id="line" height="320" aria-label="全國總人口月趨勢"></svg>
       <p class="note" id="lineNote"></p>
     </div>
@@ -289,7 +289,7 @@ td.n{color:var(--neg)}
     </div>
     <div class="tbl"><table id="tCounty"></table></div>
     <div class="toast" id="toast1"></div>
-    <p class="note">— 代表該時期指標未取得或無法計算；密度依縣市土地面積計算；月增減及年增減須有前一月及去年同月資料。</p>
+    <p class="note">— 代表該時期指標未取得或無法計算；密度依縣市土地面積計算；出生率（粗出生率）＝近12個月出生人數 ÷ 期初與期末平均人口 × 1,000，單位為千分比（‰）；月增減及年增減須有前一月及去年同月資料。</p>
   </div>
 </section>
 
@@ -301,13 +301,14 @@ td.n{color:var(--neg)}
     </div>
     <div class="tbl"><table id="tTown"></table></div>
     <div class="toast" id="toast2"></div>
+    <p class="note">人口少的鄉鎮市區，出生率會因少數幾名新生兒而大幅變動，比較時請一併參考出生人數。</p>
   </div>
 </section>
 
 <style>
 footer{border-top:3px solid var(--ink);padding:18px 0 40px;font-size:13px;color:var(--mute)}
 </style>
-<footer><div class="wrap">資料來源：內政部戶政司開放資料 API（ODRP014 單一年齡人口、ODRP010 出生死亡婚姻、ODRP011 遷入遷出），GitHub 每日自動檢查新公告月份。｜南開科技大學長照系 大衛林老師 開發<br><span style="font-size:12px;opacity:.7">網頁版本 2026-12-28（GitHub 版）<span id="lastCheck"></span></span></div></footer>
+<footer><div class="wrap">資料來源：內政部戶政司開放資料 API（ODRP014 單一年齡人口、ODRP010 出生死亡婚姻、ODRP011 遷入遷出），GitHub 每日自動檢查新公告月份。｜南開科技大學長照系 大衛林老師 開發<br><span style="font-size:12px;opacity:.7">網頁版本 2026-12-29（GitHub 版）<span id="lastCheck"></span></span></div></footer>
 
 <style id="theme">
 /* 配色：深海軍藍頁首＋霧灰藍底＋白色資訊卡 */
@@ -328,7 +329,9 @@ section{padding:0!important;margin:20px 0}
 .sh h3{color:var(--ink)}
 .sh h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--slate);margin-right:10px;vertical-align:4px}
 .kpis{border-top:0;border-bottom:0;gap:12px;margin-top:20px}
-.k b{font-size:clamp(20px,1.75vw,25px)}
+.k b{font-size:clamp(20px,2vw,28px)}
+#kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:860px){#kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .k{background:var(--panel);border:0!important;border-radius:10px;padding:14px 16px 16px!important}
 .k.hot{background:light-dark(#fff1ef,#3a1d1b)}
 .k b{color:var(--ink)}
@@ -353,7 +356,7 @@ const F=['name','pop','m','f','hh','c','w','e','eR','e75','e85','sexR','aging','
 const ORDER=['新北市','臺中市','高雄市','臺北市','桃園市','臺南市','彰化縣','屏東縣','雲林縣','新竹縣','苗栗縣','嘉義縣','南投縣','新竹市','宜蘭縣','基隆市','花蓮縣','嘉義市','臺東縣','金門縣','澎湖縣','連江縣'];
 let D=null,rows=[],TOT=null,CTY=[],BY={};
 // metrics: key, label, unit, decimals
-const M=[['pop','總人口','人',0],['e','65歲以上人口','人',0],['eR','高齡人口比例','%',2],['e75','75歲以上人口','人',0],['e85','85歲以上人口','人',0],['c100','百歲以上人口','人',0],['c','幼年人口','人',0],['w','青壯年人口','人',0],['cR','幼年人口比例','%',2],['wR','青壯年人口比例','%',2],['hh','戶數','戶',0],['hhS','平均戶量','人/戶',2],['m','男性人口','人',0],['f','女性人口','人',0],['sexR','性別比','',2],['aging','老化指數','',2],['dep','扶養比','%',2],['depY','扶幼比','%',2],['depO','扶老比','%',2],['dens','人口密度','人/km²',1],['birth','出生數','人',0],['death','死亡數','人',0],['inn','遷入數','人',0],['out','遷出數','人',0],['nat','自然增減','人',0],['soc','社會增減','人',0],['mChg','月增減率','%',2],['yChg','年增減率','%',2],['marr','結婚對數','對',0],['div','離婚對數','對',0]];
+const M=[['pop','總人口','人',0],['e','65歲以上人口','人',0],['eR','高齡人口比例','%',2],['e75','75歲以上人口','人',0],['e85','85歲以上人口','人',0],['c100','百歲以上人口','人',0],['c','幼年人口','人',0],['w','青壯年人口','人',0],['cR','幼年人口比例','%',2],['wR','青壯年人口比例','%',2],['hh','戶數','戶',0],['hhS','平均戶量','人/戶',2],['m','男性人口','人',0],['f','女性人口','人',0],['sexR','性別比','',2],['aging','老化指數','',2],['dep','扶養比','%',2],['depY','扶幼比','%',2],['depO','扶老比','%',2],['dens','人口密度','人/km²',1],['birth','出生人數（當月）','人',0],['b12','出生人數（近12個月）','人',0],['bR','出生率','‰',2],['death','死亡數','人',0],['inn','遷入數','人',0],['out','遷出數','人',0],['nat','自然增減','人',0],['soc','社會增減','人',0],['mChg','月增減率','%',2],['yChg','年增減率','%',2],['marr','結婚對數','對',0],['div','離婚對數','對',0]];
 const MK=Object.fromEntries(M.map(m=>[m[0],m]));
 const fmt=(v,d=0)=>v==null||isNaN(v)?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sgn=(v,d=0)=>v==null?'—':(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),d);
@@ -379,6 +382,7 @@ $('btnReset').onclick=()=>{select('全國合計');resetZoom()};
 function drawKpis(){
   const r=BY[sel];
   const k=[['總人口數',fmt(r.pop),'人',r.mChg==null?'月增減 —':`月增減 ${sgn(r.mChg,2)}%`,r.mChg<0?'dn':'up'],['65歲以上人口',fmt(r.e),'人',`75+ ${fmt(r.e75)} 人`],['高齡人口比例',fmt(r.eR,2),'%',`85+ ${fmt(r.e85)} 人`,'','hot'],['老化指數',fmt(r.aging,2),'','每100位幼年對應老年人口'],['扶養比',fmt(r.dep,2),'%',`扶老比 ${fmt(r.depO,2)}%`],['性別比',fmt(r.sexR,2),'',`男 ${fmt(r.m)} / 女 ${fmt(r.f)}`]];
+  k.push(['當月出生人數',fmt(r.birth),'人',`近12個月 ${fmt(r.b12)} 人`],['出生率',fmt(r.bR,2),'‰','近12個月每千人口出生數']);
   $('kpis').innerHTML=k.map(x=>`<div class="k ${x[5]||''}"><span>${x[0]}</span><b>${x[1]}<small>${x[2]}</small></b><em class="${x[4]||''}">${x[3]}</em></div>`).join('');
   const nm=sel==='全國合計'?'全國':short(sel),per=Math.round(100/r.eR*10)/10;
   $('ovTitle').textContent=`${nm}：每 ${per.toFixed(1)} 人就有一位 65 歲以上長者${r.yChg==null?'':`，一年人口${r.yChg<0?'減少':'增加'} ${fmt(Math.abs(r.yChg),2)}%`}`;
@@ -495,11 +499,11 @@ function drawDonut(){
 // ---------- trend chart (shared) ----------
 function niceDown(r){const p=Math.pow(10,Math.floor(Math.log10(r||1))),f=r/p;return(f>=5?5:f>=2.5?2.5:f>=2?2:1)*p}
 function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r||1))),f=r/p;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
-function trendChart(s,labels,TV,dec,suf,fix){
+function trendChart(s,labels,TV,dec,suf,fix,guard){
   const w=s.clientWidth,H=320,l=86,rt=24,t=14,b=30,n=labels.length,h1=H-b;
-  // 防呆：0 或負值、以及偏離中位數 5% 以上的月份視為缺資料，不畫進折線
+  // 防呆（只用於人口類指標，出生人數本來就會大幅波動）：0 或負值、以及偏離中位數 5% 以上的月份視為缺資料，不畫進折線
   const ok=TV.filter(v=>v!=null&&v>0).sort((a,b)=>a-b),med=ok[Math.floor(ok.length/2)];
-  TV=TV.map(v=>v!=null&&v>0&&Math.abs(v-med)/med<=.05?v:null);
+  if(guard)TV=TV.map(v=>v!=null&&v>0&&Math.abs(v-med)/med<=.05?v:null);
   const have=TV.filter(v=>v!=null);
   if(have.length<2){s.innerHTML=`<text x="${w/2}" y="${H/2}" text-anchor="middle">歷史月份資料不足</text>`;return}
   const mn=Math.min(...have),mx=Math.max(...have),rg=(mx-mn)||Math.abs(mx)*.001||1;
@@ -518,7 +522,7 @@ function trendChart(s,labels,TV,dec,suf,fix){
   TV.forEach((v,i)=>{if(v!=null)o+=`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="var(--slate)"/>`});
   o+=`<line id="xh" class="grid" y1="${t}" y2="${h1}" style="display:none;stroke:var(--ink)"/><rect class="hit" x="${l}" y="${t}" width="${w-l-rt}" height="${h1-t}" fill="transparent"/>`;
   s.innerHTML=o;
-  const D=TV.map((v,i)=>i&&v!=null&&TV[i-1]!=null?v-TV[i-1]:null),du=pc?' 百分點':' 人';
+  const D=TV.map((v,i)=>i&&v!=null&&TV[i-1]!=null?v-TV[i-1]:null),du=pc?' 百分點':suf;
   const hit=s.querySelector('rect.hit'),xh=s.querySelector('#xh');
   hit.onmousemove=e=>{const bx=s.getBoundingClientRect(),i=Math.round((e.clientX-bx.left-l)/((w-l-rt)/(n-1)));if(i<0||i>=n)return;
     xh.style.display='';xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));
@@ -528,14 +532,16 @@ function trendChart(s,labels,TV,dec,suf,fix){
 
 function drawLine(){
   const k=+$('selTrend').value,TMs=D.trend.months,raw=D.trend.series[sel]||[];
-  const TV=raw.map(v=>v==null?null:k===0?v[0]:k===1?v[1]:Math.round(v[1]/v[0]*10000)/100);
-  const lab=['總人口','65歲以上人口','高齡人口比例'][k],dec=k===2?2:0,suf=k===2?'%':' 人';
+  const TV=raw.map(v=>v==null?null:k===0?v[0]:k===1?v[1]:k===2?Math.round(v[1]/v[0]*10000)/100:v[k===3?2:4]??null);
+  const lab=['總人口','65歲以上人口','高齡人口比例','當月出生人數','出生率（近12個月）'][k],dec=k===2||k===4?2:0,suf=k===2?'%':k===4?'‰':' 人';
   const n=TMs.length,have=TV.filter(v=>v!=null);
   $('lineSub').textContent=`${short(sel)}｜${fmtYm(TMs[0])} 至 ${fmtYm(TMs[n-1])} · ${lab}`;
   if(have.length<2){const s=$('line');s.innerHTML=`<text x="${s.clientWidth/2}" y="200" text-anchor="middle">歷史月份資料不足，系統會於每日排程自動回補</text>`;$('lineNote').textContent='';return}
-  trendChart($('line'),TMs.map(m=>m.slice(0,-2)+'/'+m.slice(-2)),TV,dec,suf,sel==='全國合計'?[20000,30000,0.2][k]:null);
-  const r=BY[sel],neg=v=>`<b style="color:var(${v<0?'--neg':'--pos'})">`;
-  $('lineNote').innerHTML=`較上月：${r.mDiff==null?'—':neg(r.mDiff)+sgn(r.mDiff)+' 人（'+sgn(r.mChg,2)+'%）</b>'}｜較去年同月：${r.yDiff==null?'—':neg(r.yDiff)+sgn(r.yDiff)+' 人（'+sgn(r.yChg,2)+'%）</b>'}。折線留白代表缺少資料。`;
+  trendChart($('line'),TMs.map(m=>m.slice(0,-2)+'/'+m.slice(-2)),TV,dec,suf,sel==='全國合計'?[20000,30000,0.2][k]:null,k<3);
+  // 比較值依目前選擇的指標計算
+  const z=TV[n-1],cmp=b=>{if(z==null||b==null)return'—';const d=+(z-b).toFixed(2);
+    return `<b style="color:var(${d<0?'--neg':'--pos'})">${sgn(d,dec)}${k===2?' 百分點':suf}${k===2||k===4||!b?'':'（'+sgn(d/b*100,2)+'%）'}</b>`};
+  $('lineNote').innerHTML=`較上月：${cmp(TV[n-2])}｜較去年同月：${cmp(TV[0])}。${k===4?'出生率＝近12個月出生人數 ÷ 期初與期末平均人口 × 1,000。':k===3?'以登記月份計，各月高低受生肖、月份與工作天數影響。':''}折線留白代表缺少資料。`;
 }
 $('selTrend').onchange=drawLine;
 const fmtYm=ym=>`${+ym.slice(0,-2)}年${+ym.slice(-2)}月`;
@@ -571,7 +577,7 @@ function calc(){
 $('r1').addEventListener('input',calc);
 
 // ---------- county table ----------
-const CC=[['name','行政區',null],['pop','總人口（人）',0],['m','男性人口（人）',0],['f','女性人口（人）',0],['hh','戶數（戶）',0],['c','幼年人口（人）',0],['w','青壯年人口（人）',0],['e','65歲以上人口（人）',0],['eR','高齡人口比例（%）',2],['e75','75歲以上人口（人）',0],['e85','85歲以上人口（人）',0],['sexR','性別比',2],['aging','老化指數',2],['dep','扶養比（%）',2],['depY','扶幼比（%）',2],['depO','扶老比（%）',2],['dens','人口密度（人/km²）',1],['birth','出生數（人）',0],['death','死亡數（人）',0],['inn','遷入數（人）',0],['out','遷出數（人）',0],['nat','自然增減（人）',0],['soc','社會增減（人）',0],['mChg','月增減率（%）',2],['yChg','年增減率（%）',2],['marr','結婚對數（對）',0],['div','離婚對數（對）',0],['c100','百歲以上人口（人）',0],['cR','幼年人口比例（%）',2],['wR','青壯年人口比例（%）',2],['hhS','平均戶量（人/戶）',2]];
+const CC=[['name','行政區',null],['pop','總人口（人）',0],['m','男性人口（人）',0],['f','女性人口（人）',0],['hh','戶數（戶）',0],['c','幼年人口（人）',0],['w','青壯年人口（人）',0],['e','65歲以上人口（人）',0],['eR','高齡人口比例（%）',2],['e75','75歲以上人口（人）',0],['e85','85歲以上人口（人）',0],['sexR','性別比',2],['aging','老化指數',2],['dep','扶養比（%）',2],['depY','扶幼比（%）',2],['depO','扶老比（%）',2],['dens','人口密度（人/km²）',1],['birth','當月出生人數（人）',0],['b12','近12個月出生人數（人）',0],['bR','出生率（‰）',2],['death','死亡數（人）',0],['inn','遷入數（人）',0],['out','遷出數（人）',0],['nat','自然增減（人）',0],['soc','社會增減（人）',0],['mChg','月增減率（%）',2],['yChg','年增減率（%）',2],['marr','結婚對數（對）',0],['div','離婚對數（對）',0],['c100','百歲以上人口（人）',0],['cR','幼年人口比例（%）',2],['wR','青壯年人口比例（%）',2],['hhS','平均戶量（人/戶）',2]];
 let cs={k:'pop',d:-1};
 function cList(){const q=$('qCounty').value.trim();return CTY.filter(r=>!q||r.name.includes(q)).sort((a,b)=>{const x=a[cs.k],y=b[cs.k];if(cs.k==='name')return x.localeCompare(y,'zh-Hant')*cs.d;return((x??-1e12)-(y??-1e12))*cs.d})}
 function drawCounty(){
@@ -583,13 +589,13 @@ function drawCounty(){
 $('qCounty').oninput=drawCounty;
 
 // ---------- town table ----------
-const TC=[['name','行政區'],['pop','人口'],['hh','戶數'],['m','男性'],['f','女性'],['c','0–14歲'],['w','15–64歲'],['e','65歲以上'],['eR','高齡比例'],['ag','老化指數']];
+const TC=[['name','行政區'],['pop','人口'],['hh','戶數'],['m','男性'],['f','女性'],['c','0–14歲'],['w','15–64歲'],['e','65歲以上'],['eR','高齡比例'],['ag','老化指數'],['birth','當月出生人數'],['b12','近12個月出生人數'],['bR','出生率（‰）']];
 let ts={k:'pop',d:-1};
-function tList(){const q=$('qTown').value.trim();return towns.filter(t=>(sel==='全國合計'||t.name.startsWith(sel))&&(!q||t.name.includes(q))).sort((a,b)=>ts.k==='name'?a.name.localeCompare(b.name,'zh-Hant')*ts.d:(a[ts.k]-b[ts.k])*ts.d)}
+function tList(){const q=$('qTown').value.trim();return towns.filter(t=>(sel==='全國合計'||t.name.startsWith(sel))&&(!q||t.name.includes(q))).sort((a,b)=>ts.k==='name'?a.name.localeCompare(b.name,'zh-Hant')*ts.d:((a[ts.k]??-1)-(b[ts.k]??-1))*ts.d)}
 function drawTown(){
   const L=tList();
   $('localSub').textContent=`${sel==='全國合計'?'全國':short(sel)} · ${L.length} 個鄉鎮市區`;
-  $('tTown').innerHTML=`<thead><tr>${TC.map(c=>`<th data-k="${c[0]}">${c[1]}${ts.k===c[0]?(ts.d<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t.name)}</td><td>${fmt(t.pop)}</td><td>${fmt(t.hh)}</td><td>${fmt(t.m)}</td><td>${fmt(t.f)}</td><td>${fmt(t.c)}</td><td>${fmt(t.w)}</td><td>${fmt(t.e)}</td><td>${fmt(t.eR,2)}%</td><td>${fmt(t.ag,2)}</td></tr>`).join('')}</tbody>`;
+  $('tTown').innerHTML=`<thead><tr>${TC.map(c=>`<th data-k="${c[0]}">${c[1]}${ts.k===c[0]?(ts.d<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t.name)}</td><td>${fmt(t.pop)}</td><td>${fmt(t.hh)}</td><td>${fmt(t.m)}</td><td>${fmt(t.f)}</td><td>${fmt(t.c)}</td><td>${fmt(t.w)}</td><td>${fmt(t.e)}</td><td>${fmt(t.eR,2)}%</td><td>${fmt(t.ag,2)}</td><td>${fmt(t.birth)}</td><td>${fmt(t.b12)}</td><td>${fmt(t.bR,2)}</td></tr>`).join('')}</tbody>`;
   $('tTown').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;ts=ts.k===k?{k,d:-ts.d}:{k,d:k==='name'?1:-1};drawTown()});
 }
 $('qTown').oninput=drawTown;
@@ -600,7 +606,7 @@ async function exportCsv(text,name,el){
   catch(e){try{await navigator.clipboard.writeText(text);$(el).textContent='已改為複製 CSV 到剪貼簿。'}catch(e2){$(el).textContent='瀏覽器不允許匯出，請改用選取表格內容複製。'}}
   setTimeout(()=>$(el).textContent='',4000)}
 $('cpCounty').onclick=()=>exportCsv([CC.map(c=>c[1]).join(','),...[TOT,...cList()].map(r=>CC.map(c=>c[2]==null?r.name:(r[c[0]]??'')).join(','))].join('\n'),`縣市人口指標_${D.ym}.csv`,'toast1');
-$('cpTown').onclick=()=>exportCsv([TC.map(c=>c[1]).join(','),...tList().map(t=>[t.name,t.pop,t.hh,t.m,t.f,t.c,t.w,t.e,t.eR.toFixed(2),t.ag.toFixed(2)].join(','))].join('\n'),`鄉鎮市區人口_${D.ym}.csv`,'toast2');
+$('cpTown').onclick=()=>exportCsv([TC.map(c=>c[1]).join(','),...tList().map(t=>[t.name,t.pop,t.hh,t.m,t.f,t.c,t.w,t.e,t.eR.toFixed(2),t.ag.toFixed(2),t.birth??'',t.b12??'',t.bR??''].join(','))].join('\n'),`鄉鎮市區人口_${D.ym}.csv`,'toast2');
 
 // ---------- select ----------
 function select(n){
@@ -631,7 +637,7 @@ function load(D0){
   if(D.trend&&D.trend.series[SRV_KEY]&&!D.trend.series[WEB_KEY]){D.trend.series[WEB_KEY]=D.trend.series[SRV_KEY];delete D.trend.series[SRV_KEY]}
   rows=[D.regions['全國合計'],...ORDER.map(n=>D.regions[n]).filter(Boolean)];
   TOT=rows[0];CTY=rows.slice(1);BY=Object.fromEntries(rows.map(r=>[r.name,r]));
-  towns=D.towns.map(v=>({name:v[0],pop:v[1],hh:v[2],m:v[3],f:v[4],c:v[5],w:v[6],e:v[7],eR:v[7]/v[1]*100,ag:v[5]?v[7]/v[5]*100:0}));
+  towns=D.towns.map(v=>({name:v[0],pop:v[1],hh:v[2],m:v[3],f:v[4],c:v[5],w:v[6],e:v[7],eR:v[7]/v[1]*100,ag:v[5]?v[7]/v[5]*100:0,birth:v[8]??null,b12:v[9]??null,bR:v[10]??null}));
   $('selMonth').innerHTML=D.months.map((m,i)=>`<option value="${m}">${i?fmtYm(m):'最新公告月份（'+fmtYm(m)+'）'}</option>`).join('');
   $('selMonth').value=D.ym;
   $('selRegion').innerHTML=rows.map(r=>`<option value="${r.name}">${short(r.name)}</option>`).join('');
@@ -656,7 +662,9 @@ async function getDashboard(ym){
   for(const n in data.regions){const r=data.regions[n];
     r.mChg=chg(r.pop,prev,n);r.yChg=chg(r.pop,prevY,n);r.mDiff=diff(r.pop,prev,n);r.yDiff=diff(r.pop,prevY,n);
     series[n]=tm.map(m=>hist[m]&&hist[m][n]&&hist[m][TOTAL_KEY]?hist[m][n]:null)}
-  data.months=months;data.trend={months:tm,series};return data;
+  // 只列出有完整比較資料的月份；更早的月份僅供計算出生率與年增減
+  const full=months.filter(m=>hist[m]&&hist[m][TOTAL_KEY]&&hist[m][TOTAL_KEY][4]!=null);
+  data.months=full.length>1?full:months;data.trend={months:tm,series};return data;
 }
 let reqNo=0;
 async function get(ym){
@@ -671,7 +679,7 @@ $('selMonth').onchange=e=>get(e.target.value);
 $('btnApi').onclick=async()=>{
   $('btnApi').disabled=true;$('badge').textContent='檢查更新中';status('正在檢查是否有新公告月份…',true);
   try{
-    const [{months},st]=await Promise.all([readJson('index.json'),getStatus()]),isNew=!D||months[0]!==D.months[0];
+    const [{months},st]=await Promise.all([readJson('index.json'),getStatus()]),isNew=!D||months[0]!==D.ym&&!D.months.includes(months[0]);
     if(isNew)await get('');
     status((isNew?'已更新至 ':'已是最新公告月份（')+fmtYm(months[0])+(isNew?'。':'）。')+(st?'系統最近一次向戶政司檢查：'+st.checked+(st.ok?'。':'，該次未完全成功，將於次日再試。'):''));
   }catch(e){status('檢查失敗：'+e.message)}

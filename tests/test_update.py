@@ -1,5 +1,6 @@
 """以本機模擬的戶政司 API 測試更新程式（不連外網）"""
 import json, os, subprocess, sys, tempfile, threading
+from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,8 +19,9 @@ TOWNS = [f"{COUNTIES[i % 22]}測試{i}區" for i in range(368)]
 MODE = {"unpublished": set(), "break": None, "zh": {OLD}}
 
 
-def rows(code, ym):
-    zh, out = ym in MODE["zh"], []
+@lru_cache(None)
+def rows(code, ym, mode, zhs):
+    zh, out = ym in zhs, []
     for t in TOWNS:
         for v in range(2):  # 每區兩個村里
             r = {"區域別" if zh else "site_id": t}
@@ -33,7 +35,7 @@ def rows(code, ym):
             elif code == "ODRP010":
                 for k, n in (("birth", 3), ("death", 5), ("marr", 2), ("div", 1)):
                     r[u.K10[k][1 if zh else 0]] = str(n)
-                if MODE["break"] == "rename":
+                if mode == "rename":
                     r = {("x_" + k if k != "site_id" else k): x for k, x in r.items()}
             else:
                 for k, n in (("inn", 7), ("out", 6)):
@@ -54,7 +56,7 @@ class H(BaseHTTPRequestHandler):
         if ym in MODE["unpublished"]:
             j = {"responseCode": "OD-0102-S", "responseData": []}
         else:
-            all_, p = rows(code, ym), int(page)
+            all_, p = rows(code, ym, MODE["break"], frozenset(MODE["zh"])), int(page)
             j = {"responseCode": "OD-0101-S", "totalPage": "2", "totalDataSize": str(len(all_)),
                  "responseData": all_[(p - 1) * 500:p * 500]}
         b = json.dumps(j).encode()
@@ -74,8 +76,8 @@ def run(d):
 
 
 def seed(d, latest):  # 先放 13 個月假資料，只留要測的月份給程式抓
-    for i in range(0, 14):
-        (Path(d) / f"data_{u.shift(latest, i)}.json").write_text("{}")
+    for i in range(u.HISTORY_MONTHS + 1):
+        (Path(d) / f"data_{u.shift(latest, i)}.json").write_text('{"v":2}')
 
 
 with tempfile.TemporaryDirectory() as d:   # 有新月份：加總正確
@@ -96,6 +98,17 @@ with tempfile.TemporaryDirectory() as d:   # 新月份未公告：不算失敗
 with tempfile.TemporaryDirectory() as d:   # 中文欄位月份（回補）
     seed(d, NEW); (Path(d) / f"data_{OLD}.json").unlink(); p, st = run(d)
     assert p.returncode == 0 and st["added"] == [OLD], p.stdout + p.stderr
+
+with tempfile.TemporaryDirectory() as d:   # 從零下載 25 個月，並重抓舊格式；出生人數與出生率正確
+    seed(d, u.shift(NEW, 40)); p, st = run(d)
+    assert p.returncode == 0 and len(st["added"]) == 25, p.stdout + p.stderr
+    f = Path(d) / f"data_{NEW}.json"; x = json.loads(f.read_text(encoding="utf-8")); t = x["regions"][u.TOTAL]
+    rate = u.rnd(V * 3 * 12 / (V * 310 * 101) * 1000, 2)
+    assert (t["birth"], t["b12"], t["bR"]) == (V * 3, V * 36, rate) and x["towns"][0][8:] == [6, 72, rate]
+    h = json.loads((Path(d) / "history.json").read_text(encoding="utf-8"))
+    assert [m for m in sorted(h) if h[m][u.TOTAL][4] is not None] == sorted(u.shift(NEW, i) for i in range(13))
+    x["v"] = 1; f.write_text(json.dumps(x)); p, st = run(d)
+    assert p.returncode == 0 and st["added"] == [NEW], p.stdout + p.stderr
 
 for mode in ("rename", "down"):            # 欄位改名、API 停擺：不存錯資料
     with tempfile.TemporaryDirectory() as d:

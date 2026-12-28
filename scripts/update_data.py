@@ -5,7 +5,8 @@
 只用 Python 標準函式庫。資料集（皆為村里層級）：
   ODRP014 村里戶數、單一年齡人口／ODRP010 出生死亡結婚離婚／ODRP011 遷入遷出
 產出：
-  data/data_YYYMM.json  單月資料      data/history.json  趨勢用（總人口、65歲以上）
+  data/data_YYYMM.json  單月資料
+  data/history.json     趨勢用：[總人口, 65歲以上, 當月出生, 近12個月出生, 出生率‰]
   data/index.json       可選月份      data/status.json   本次檢查結果（不進版本庫）
 """
 import json
@@ -21,7 +22,8 @@ from pathlib import Path
 API = os.environ.get("RIS_API", "https://www.ris.gov.tw/rs-opendata/api/v1/datastore/")
 DATA = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 RETRY_WAIT = float(os.environ.get("RETRY_WAIT", "5"))
-HISTORY_MONTHS = 13
+HISTORY_MONTHS = 25   # 出生率需要期初人口與連續 12 個月出生數；25 個月可讓最近 13 個月都有出生率
+FORMAT = 2            # 單月檔格式；2 起鄉鎮市區含出生人數，舊格式會自動重抓
 TW = timezone(timedelta(hours=8))
 TOTAL = "全臺合計"
 TOTAL_AREA = 36194.45
@@ -219,10 +221,10 @@ def build(ym):
 
     def trow(t):
         c, e = (sum(t["am"][a:b]) + sum(t["af"][a:b]) for a, b in ((0, 15), (65, 101)))
-        return [t["name"], t["pop"], t["hh"], t["m"], t["f"], c, t["pop"] - c - e, e]
+        return [t["name"], t["pop"], t["hh"], t["m"], t["f"], c, t["pop"] - c - e, e, t["birth"]]
 
     return {
-        "ym": ym, "label": label(ym), "fetched": datetime.now(TW).strftime("%Y/%m/%d %H:%M:%S"),
+        "v": FORMAT, "ym": ym, "label": label(ym), "fetched": datetime.now(TW).strftime("%Y/%m/%d %H:%M:%S"),
         "townCount": len(towns), "regions": {k: metrics(k, s) for k, s in groups.items()},
         "towns": sorted(map(trow, towns.values()), key=lambda r: -r[1]),
     }
@@ -241,13 +243,47 @@ def stored():
                    if (m := re.fullmatch(r"data_(\d{5})\.json", p.name))), reverse=True)
 
 
+def load(ym):
+    return json.loads((DATA / f"data_{ym}.json").read_text(encoding="utf-8"))
+
+
 def save(d):
-    p = DATA / "history.json"
-    hist = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-    hist[d["ym"]] = {k: [r["pop"], r["e"]] for k, r in d["regions"].items()}
     write(f"data_{d['ym']}.json", d)
-    write("history.json", dict(sorted(hist.items())))
     write("index.json", {"months": stored()})
+
+
+def birth_stats(ym, series):
+    """series＝{年月: (人口, 出生數)}；回傳近 12 個月出生人數與出生率（‰），資料不足回傳 None
+    出生率＝近 12 個月出生人數 ÷ 期初與期末人口平均 × 1000（全年 12 月即為該年粗出生率）"""
+    span = [series.get(shift(ym, i)) for i in range(13)]
+    if any(x is None or x[1] is None for x in span[:12]):
+        return None, None
+    b12 = sum(x[1] for x in span[:12])
+    if span[12] is None:
+        return b12, None
+    return b12, rnd(b12 / ((span[0][0] + span[12][0]) / 2) * 1000, 2)
+
+
+def finalize():
+    """由所有單月檔重算近 12 個月出生人數、出生率，並重建 history.json"""
+    docs = {ym: d for ym in stored() if "regions" in (d := load(ym))}
+    reg, town = {}, {}
+    for ym, d in docs.items():
+        for n, r in d["regions"].items():
+            reg.setdefault(n, {})[ym] = (r["pop"], r["birth"])
+        for t in d["towns"]:
+            town.setdefault(t[0], {})[ym] = (t[1], t[8] if len(t) > 8 else None)
+    hist = {}
+    for ym in sorted(docs):
+        d = docs[ym]
+        before = json.dumps(d)
+        for n, r in d["regions"].items():
+            r["b12"], r["bR"] = birth_stats(ym, reg[n])
+        d["towns"] = [[*t[:8], t[8] if len(t) > 8 else None, *birth_stats(ym, town[t[0]])] for t in d["towns"]]
+        if json.dumps(d) != before:
+            write(f"data_{ym}.json", d)
+        hist[ym] = {n: [r["pop"], r["e"], r["birth"], r["b12"], r["bR"]] for n, r in d["regions"].items()}
+    write("history.json", hist)
 
 
 def main():
@@ -276,13 +312,14 @@ def main():
         ym = shift(this, off)
         if ym in have or attempt(ym):
             break
-    # 補齊最近 13 個月的缺漏
-    months = stored()
-    if months:
-        for i in range(1, HISTORY_MONTHS):
-            ym = shift(months[0], i)
-            if ym not in months:
+    # 補齊最近 25 個月的缺漏，並重抓舊格式的月份
+    if stored():
+        newest = stored()[0]
+        for i in range(HISTORY_MONTHS):
+            ym = shift(newest, i)
+            if ym not in added and (ym not in stored() or load(ym).get("v", 1) < FORMAT):
                 attempt(ym)
+    finalize()
     write("index.json", {"months": stored()})
 
     ok = not problems and bool(stored())
