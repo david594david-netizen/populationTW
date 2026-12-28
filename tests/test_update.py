@@ -53,7 +53,10 @@ class H(BaseHTTPRequestHandler):
         code, ym = path.strip("/").split("/")
         if MODE["break"] == "down":
             self.send_response(503); self.end_headers(); return
-        if ym in MODE["unpublished"]:
+        if code == "ODRP061":
+            all_ = [{"site_id": t, "people_total": "31310", "birth_total": "3"} for t in TOWNS for _ in range(2)]
+            j = {"responseCode": "OD-0101-S", "totalPage": "1", "totalDataSize": str(len(all_)), "responseData": all_}
+        elif ym in MODE["unpublished"]:
             j = {"responseCode": "OD-0102-S", "responseData": []}
         else:
             all_, p = rows(code, ym, MODE["break"], frozenset(MODE["zh"])), int(page)
@@ -107,6 +110,11 @@ with tempfile.TemporaryDirectory() as d:   # 從零下載 25 個月，並重抓�
     assert (t["birth"], t["b12"], t["bR"]) == (V * 3, V * 36, rate) and x["towns"][0][8:] == [6, 72, rate]
     h = json.loads((Path(d) / "history.json").read_text(encoding="utf-8"))
     assert [m for m in sorted(h) if h[m][u.TOTAL][4] is not None] == sorted(u.shift(NEW, i) for i in range(13))
+    gap = u.shift(NEW, 10); (Path(d) / f"data_{gap}.json").unlink(); MODE["unpublished"] = {gap}
+    p, st = run(d); MODE["unpublished"] = set()          # 中間缺月：以 ODRP061 補，出生率不變
+    assert p.returncode == 0 and st["added"] == [], p.stdout + p.stderr
+    h = json.loads((Path(d) / "history.json").read_text(encoding="utf-8"))
+    assert h[NEW][u.TOTAL][3:] == [V * 36, rate] and h[gap][u.TOTAL][:3] == [V * 31310, None, V * 3]
     x["v"] = 1; f.write_text(json.dumps(x)); p, st = run(d)
     assert p.returncode == 0 and st["added"] == [NEW], p.stdout + p.stderr
 

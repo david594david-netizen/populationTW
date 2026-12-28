@@ -7,6 +7,7 @@
 產出：
   data/data_YYYMM.json  單月資料
   data/history.json     趨勢用：[總人口, 65歲以上, 當月出生, 近12個月出生, 出生率‰]
+  data/births_extra.json 主要資料集缺漏的月份，以 ODRP061（各月人口與出生數）補上，僅供計算
   data/index.json       可選月份      data/status.json   本次檢查結果（不進版本庫）
 """
 import json
@@ -252,6 +253,30 @@ def save(d):
     write("index.json", {"months": stored()})
 
 
+def read_extra():
+    p = DATA / "births_extra.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def fetch_extra(ym):
+    """ODRP014／010／011 任一缺月時的替代來源；回傳 {鄉鎮市區: [人口, 出生數]} 或 None"""
+    rows = fetch_all("ODRP061", ym)
+    if not rows:
+        return None
+    for k in ("site_id", "people_total", "birth_total"):
+        need(rows, "ODRP061", ym, k)
+    out = {}
+    for r in rows:
+        t = out.setdefault(re.sub(r"\s", "", str(r["site_id"])), [0, 0])
+        t[0] += num(r.get("people_total"))
+        t[1] += num(r.get("birth_total"))
+    out = {k: v for k, v in out.items() if v[0] > 0}
+    if len(out) < 360 or sum(v[0] for v in out.values()) < 20_000_000 or {k[:3] for k in out} != set(AREA) \
+            or not sum(v[1] for v in out.values()):
+        raise DataError(f"ODRP061/{ym} 資料不完整")
+    return out
+
+
 def birth_stats(ym, series):
     """series＝{年月: (人口, 出生數)}；回傳近 12 個月出生人數與出生率（‰），資料不足回傳 None
     出生率＝近 12 個月出生人數 ÷ 期初與期末人口平均 × 1000（全年 12 月即為該年粗出生率）"""
@@ -274,6 +299,19 @@ def finalize():
         for t in d["towns"]:
             town.setdefault(t[0], {})[ym] = (t[1], t[8] if len(t) > 8 else None)
     hist = {}
+    for ym, towns in read_extra().items():
+        if ym in docs:
+            continue
+        total = {}
+        for n, (pop, b) in towns.items():
+            town.setdefault(n, {})[ym] = (pop, b)
+            for g in (TOTAL, n[:3]):
+                s = total.setdefault(g, [0, 0])
+                s[0] += pop
+                s[1] += b
+        for g, v in total.items():
+            reg.setdefault(g, {})[ym] = tuple(v)
+        hist[ym] = {g: [v[0], None, v[1], None, None] for g, v in total.items()}
     for ym in sorted(docs):
         d = docs[ym]
         before = json.dumps(d)
@@ -283,7 +321,7 @@ def finalize():
         if json.dumps(d) != before:
             write(f"data_{ym}.json", d)
         hist[ym] = {n: [r["pop"], r["e"], r["birth"], r["b12"], r["bR"]] for n, r in d["regions"].items()}
-    write("history.json", hist)
+    write("history.json", dict(sorted(hist.items())))
 
 
 def main():
@@ -318,7 +356,16 @@ def main():
         for i in range(HISTORY_MONTHS):
             ym = shift(newest, i)
             if ym not in added and (ym not in stored() or load(ym).get("v", 1) < FORMAT):
-                attempt(ym)
+                extra = read_extra()
+                if ym in extra or attempt(ym) or ym in stored():
+                    continue
+                try:
+                    if t := fetch_extra(ym):
+                        write("births_extra.json", {**extra, ym: t})
+                        print(f"{ym} 改用 ODRP061 補人口與出生數")
+                except (NetError, DataError) as e:
+                    problems.append(str(e))
+                    print("失敗", e)
     finalize()
     write("index.json", {"months": stored()})
 
